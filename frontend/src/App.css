@@ -1,5 +1,304 @@
 
-/* Create Trip Page */
+/* =========================
+   GLOBAL STYLES
+========================= */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f6f8f6;
+  color: #35483d;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* =========================
+   MAIN APP LAYOUT
+========================= */
+
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* =========================
+   SIDEBAR
+========================= */
+
+.sidebar {
+  width: 250px;
+  min-height: 100vh;
+  background: #ffffff;
+  border-right: 1px solid #e9eee9;
+  padding: 28px 18px;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  font-weight: bold;
+  color: #28634f;
+  margin-bottom: 45px;
+}
+
+.brand-icon {
+  font-size: 27px;
+}
+
+.menu-heading {
+  font-size: 11px;
+  font-weight: bold;
+  color: #9aa79e;
+  letter-spacing: 1.2px;
+  margin: 0 0 15px 10px;
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 13px 14px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #647269;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.nav-item:hover {
+  background: #edf5ef;
+  color: #28634f;
+}
+
+.nav-item.active {
+  background: #edf5ef;
+  color: #28634f;
+  font-weight: bold;
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 15px 10px;
+  color: #89958d;
+  font-size: 12px;
+}
+
+/* =========================
+   MAIN CONTENT
+========================= */
+
+.main-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.topbar {
+  height: 75px;
+  padding: 0 35px;
+  background: white;
+  border-bottom: 1px solid #e9eee9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #35483d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.backend-status {
+  font-size: 12px;
+  color: #54866a;
+  font-weight: normal;
+}
+
+.page-content {
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 38px;
+}
+
+/* =========================
+   WELCOME SECTION
+========================= */
+
+.welcome-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.eyebrow {
+  color: #54866a;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 1.5px;
+  margin-bottom: 10px;
+}
+
+.welcome-section h1,
+.form-heading h1 {
+  font-size: 30px;
+  color: #35483d;
+  margin: 8px 0;
+}
+
+.welcome-section p {
+  color: #78847c;
+  font-size: 14px;
+}
+
+/* =========================
+   BUTTONS
+========================= */
+
+.primary-button {
+  background: #54866a;
+  color: white;
+  border: none;
+  padding: 13px 21px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.primary-button:hover {
+  background: #28634f;
+}
+
+.secondary-button {
+  background: white;
+  color: #526157;
+  border: 1px solid #dce5dd;
+  padding: 13px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* =========================
+   TRIP BANNER
+========================= */
+
+.trip-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(120deg, #28634f, #54866a);
+  color: white;
+  padding: 35px 40px;
+  border-radius: 16px;
+  margin-bottom: 38px;
+}
+
+.trip-label {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  font-weight: bold;
+  color: #d9eadf;
+}
+
+.trip-banner h2 {
+  font-size: 26px;
+  margin: 13px 0 8px;
+}
+
+.trip-banner p {
+  font-size: 14px;
+  color: #e2eee5;
+}
+
+.light-button {
+  margin-top: 12px;
+  padding: 11px 17px;
+  border: none;
+  border-radius: 7px;
+  background: white;
+  color: #28634f;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.banner-emoji {
+  font-size: 75px;
+}
+
+/* =========================
+   FEATURE CARDS
+========================= */
+
+.section-title {
+  font-size: 20px;
+  margin-bottom: 20px;
+  color: #35483d;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.feature-card {
+  background: white;
+  border: 1px solid #e9eee9;
+  border-radius: 12px;
+  padding: 23px;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.2s;
+  color: #35483d;
+}
+
+.feature-card:hover {
+  transform: translateY(-3px);
+  border-color: #b8d0bd;
+  box-shadow: 0 5px 16px rgba(40, 99, 79, 0.08);
+}
+
+.feature-icon {
+  display: inline-block;
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+
+.feature-card h3 {
+  font-size: 16px;
+  margin: 5px 0 8px;
+}
+
+.feature-card p {
+  color: #78847c;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* =========================
+   CREATE TRIP PAGE
+========================= */
 
 .form-container {
   max-width: 850px;
@@ -45,7 +344,7 @@
   padding: 13px;
   border: 1px solid #dce5dd;
   border-radius: 8px;
-  background: #fff;
+  background: white;
   font-size: 14px;
   color: #35483d;
 }
@@ -114,14 +413,6 @@
   margin-top: 30px;
 }
 
-.secondary-button {
-  background: white;
-  color: #526157;
-  border: 1px solid #dce5dd;
-  padding: 13px 20px;
-  border-radius: 8px;
-}
-
 .error-message {
   color: #b42318;
   background: #fff0ef;
@@ -138,7 +429,9 @@
   font-size: 13px;
 }
 
-/* Saved trips */
+/* =========================
+   SAVED TRIPS
+========================= */
 
 .saved-trips-grid {
   display: grid;
@@ -177,7 +470,104 @@
   color: #78847c;
 }
 
+/* =========================
+   PLACEHOLDER PAGES
+========================= */
+
+.placeholder-page {
+  background: white;
+  border: 1px solid #e9eee9;
+  border-radius: 12px;
+  padding: 35px;
+}
+
+.placeholder-page h1 {
+  color: #35483d;
+}
+
+.placeholder-page p {
+  color: #78847c;
+  margin-bottom: 25px;
+}
+
+/* =========================
+   RESPONSIVE DESIGN
+========================= */
+
+@media (max-width: 900px) {
+  .sidebar {
+    width: 210px;
+  }
+
+  .feature-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .page-content {
+    padding: 25px;
+  }
+}
+
 @media (max-width: 600px) {
+  .app-layout {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+    min-height: auto;
+    padding: 15px;
+  }
+
+  .brand {
+    margin-bottom: 18px;
+  }
+
+  .navigation {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .nav-item {
+    white-space: nowrap;
+    width: auto;
+  }
+
+  .sidebar-footer,
+  .menu-heading {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 18px;
+  }
+
+  .page-content {
+    padding: 18px;
+  }
+
+  .welcome-section {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .trip-banner {
+    padding: 25px;
+  }
+
+  .banner-emoji {
+    font-size: 45px;
+  }
+
+  .feature-grid,
+  .saved-trips-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-container {
+    padding-bottom: 20px;
+  }
+
   .trip-form {
     padding: 18px;
   }
@@ -189,10 +579,6 @@
 
   .interest-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  .saved-trips-grid {
-    grid-template-columns: 1fr;
   }
 
   .form-actions {
