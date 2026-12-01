@@ -58,28 +58,25 @@ def health():
 
 
 # Save a new trip
+
+# Save a new trip
 @app.route("/api/trips", methods=["POST"])
 def create_trip():
-    data = request.get_json()
+    data = request.get_json(silent=True)
 
     if not data:
         return jsonify({"error": "Trip information is required"}), 400
 
     required_fields = [
-        "destination",
-        "start_date",
-        "end_date",
-        "travel_type",
-        "travelers",
-        "budget",
-        "currency"
+        "destination", "start_date", "end_date",
+        "travel_type", "travelers", "budget", "currency"
     ]
 
     for field in required_fields:
         if field not in data or data[field] in (None, ""):
-            return jsonify({
-                "error": f"{field} is required"
-            }), 400
+            return jsonify({"error": f"{field} is required"}), 400
+
+    connection = None
 
     try:
         start_date = date.fromisoformat(data["start_date"])
@@ -88,37 +85,22 @@ def create_trip():
         budget = float(data["budget"])
 
         if end_date < start_date:
-            return jsonify({
-                "error": "End date must be after the start date"
-            }), 400
+            return jsonify({"error": "End date must be after the start date"}), 400
 
-        if travelers < 1:
-            return jsonify({
-                "error": "At least one traveller is required"
-            }), 400
+        if travelers < 1 or budget < 0:
+            return jsonify({"error": "Please enter valid traveller and budget values"}), 400
 
-        if budget < 0:
-            return jsonify({
-                "error": "Budget cannot be negative"
-            }), 400
+        interests = data.get("interests", [])
 
-        if not isinstance(data.get("interests", []), list):
-            return jsonify({
-                "error": "Interests must be a list"
-            }), 400
+        if not isinstance(interests, list):
+            return jsonify({"error": "Interests must be a list"}), 400
 
         connection = get_db_connection()
 
         cursor = connection.execute("""
             INSERT INTO trips (
-                destination,
-                start_date,
-                end_date,
-                travel_type,
-                travelers,
-                budget,
-                currency,
-                interests
+                destination, start_date, end_date,
+                travel_type, travelers, budget, currency, interests
             )
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """, (
@@ -129,20 +111,27 @@ def create_trip():
             travelers,
             budget,
             data["currency"],
-            json.dumps(data.get("interests", []))
+            json.dumps(interests)
         ))
 
         connection.commit()
-        trip_id = cursor.lastrowid
-        connection.close()
+
+        new_trip = {
+            "id": cursor.lastrowid,
+            "destination": data["destination"].strip(),
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "travel_type": data["travel_type"],
+            "travelers": travelers,
+            "budget": budget,
+            "currency": data["currency"],
+            "interests": interests
+        }
 
         return jsonify({
             "status": "success",
             "message": "Trip created successfully!",
-            "trip": {
-                "id": trip_id,
-                **data
-            }
+            "trip": new_trip
         }), 201
 
     except (ValueError, TypeError):
@@ -150,10 +139,14 @@ def create_trip():
             "error": "Please provide valid dates, traveller count and budget"
         }), 400
 
-    except sqlite3.Error:
-        return jsonify({
-            "error": "Unable to save trip"
-        }), 500
+    except sqlite3.Error as error:
+        print("Database error:", error)
+        return jsonify({"error": "Unable to save trip"}), 500
+
+    finally:
+        if connection:
+            connection.close()
+
 
 
 # Retrieve all saved trips
