@@ -17,6 +17,8 @@ function TripOverview({ trip, onNavigate }) {
   const [weatherDays, setWeatherDays] = useState([]);
   const [weatherLoading, setWeatherLoading] = useState(true);
   const [weatherError, setWeatherError] = useState('');
+  const [budgetData, setBudgetData] = useState(null);
+  const [budgetError, setBudgetError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -132,13 +134,36 @@ function TripOverview({ trip, onNavigate }) {
     return () => controller.abort();
   }, [trip.destination, trip.start_date, trip.end_date]);
 
-  const budget = Number(trip.budget || 0);
+  useEffect(() => {
+  const controller = new AbortController();
 
-  const formatBudget = (amount) =>
-    `${trip.currency} ${amount.toLocaleString('en-US', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    })}`;
+  async function loadBudgetOverview() {
+    try {
+      setBudgetError('');
+
+      const response = await fetch(
+        `http://127.0.0.1:5000/api/trips/${trip.id}/budget`,
+        { signal: controller.signal }
+      );
+
+      if (!response.ok) {
+        throw new Error('Unable to load budget information.');
+      }
+
+      const data = await response.json();
+      setBudgetData(data);
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        setBudgetError(error.message);
+      }
+    }
+  }
+
+  loadBudgetOverview();
+
+  return () => controller.abort();
+  }, [trip.id]);
+
 
   const formatDay = (date) =>
     new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
@@ -146,14 +171,27 @@ function TripOverview({ trip, onNavigate }) {
       day: 'numeric',
     });
 
+  const budgetCategories = budgetData?.categories || [];
+
+  const chartColors = [
+    '#4E8D68',
+    '#82B6A0',
+    '#E6B86A',
+    '#A7A0C8',
+    '#D98E83',
+    '#78A6C8',
+    '#B0A080',
+    '#8D9B78',
+  ];
+
+  const chartTotal = budgetCategories.reduce(
+    (sum, category) => sum + Number(category.spent || 0),
+    0
+  );
+
+  const circumference = 2 * Math.PI * 45;
+
   const overviewSections = [
-    {
-      id: 'budget',
-      icon: '💰',
-      title: 'Budget',
-      description: `Planned budget: ${formatBudget(budget)}`,
-      status: 'View your expenses and remaining balance.',
-    },
     {
       id: 'itinerary',
       icon: '📅',
@@ -225,6 +263,149 @@ function TripOverview({ trip, onNavigate }) {
 
           <span className="overview-preview-link">
             View full forecast →
+          </span>
+        </button>
+        
+        {/* Budget preview */}
+        <button
+          type="button"
+          className="overview-preview-card overview-budget-card"
+          onClick={() => onNavigate('budget')}
+        >
+          <h3>💰 Budget</h3>
+
+          {!budgetData && !budgetError && (
+            <p className="overview-preview-description">
+              Loading expense categories...
+            </p>
+          )}
+
+          {budgetError && (
+            <p className="overview-preview-description">
+              {budgetError}
+            </p>
+          )}
+
+          {budgetData && (
+            <div className="overview-budget-content">
+
+              {/* Budget summary */}
+              <div className="overview-budget-summary">
+                <div>
+                  <span>Total Budget</span>
+                  <strong>
+                    {budgetData.budget.currency}{' '}
+                    {Number(budgetData.budget.total_budget || 0).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Remaining Budget</span>
+                  <strong>
+                    {budgetData.budget.currency}{' '}
+                    {Number(budgetData.budget.remaining || 0).toLocaleString('en-US', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </strong>
+                </div>
+              </div>
+
+              {/* Pie chart */}
+              <div className="overview-budget-chart">
+                <svg viewBox="0 0 120 120">
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r="45"
+                    fill="none"
+                    stroke="#E8EDE8"
+                    strokeWidth="18"
+                  />
+
+                  {chartTotal > 0 &&
+                    (() => {
+                      let chartOffset = 0;
+
+                      return budgetCategories.map((category, index) => {
+                        const amount = Number(category.spent || 0);
+                        const segmentLength =
+                          (amount / chartTotal) * circumference;
+
+                        const offset = chartOffset;
+                        chartOffset += segmentLength;
+
+                        if (amount <= 0) return null;
+
+                        return (
+                          <circle
+                            key={category.id}
+                            cx="60"
+                            cy="60"
+                            r="45"
+                            fill="none"
+                            stroke={chartColors[index % chartColors.length]}
+                            strokeWidth="18"
+                            strokeDasharray={`${segmentLength} ${circumference}`}
+                            strokeDashoffset={-offset}
+                            transform="rotate(-90 60 60)"
+                          />
+                        );
+                      });
+                    })()}
+
+                  <text
+                    x="60"
+                    y="64"
+                    textAnchor="middle"
+                    className="overview-budget-chart-label"
+                  >
+                    Expenses
+                  </text>
+                </svg>
+              </div>
+
+              {/* Expense categories */}
+              <div className="overview-budget-categories">
+                {budgetCategories.map((category, index) => (
+                  <div
+                    className="overview-budget-category"
+                    key={category.id}
+                  >
+                    <span className="overview-budget-category-name">
+                      <i
+                        style={{
+                          backgroundColor:
+                            chartColors[index % chartColors.length],
+                        }}
+                      />
+                      {category.name}
+                    </span>
+
+                    <strong>
+                      {budgetData.budget.currency}{' '}
+                      {Number(category.spent || 0).toLocaleString('en-US', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </strong>
+                  </div>
+                ))}
+
+                {chartTotal === 0 && (
+                  <p className="overview-preview-description">
+                    Add expenses to see your spending breakdown.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <span className="overview-preview-link">
+            View budget →
           </span>
         </button>
 

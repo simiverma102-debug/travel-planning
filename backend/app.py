@@ -14,6 +14,7 @@ DATABASE = "travelmate.db"
 def get_db_connection():
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row
+    connection.execute("PRAGMA foreign_keys = ON")
     return connection
 
 
@@ -33,6 +34,36 @@ def init_db():
             currency TEXT NOT NULL,
             interests TEXT,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+        # Create budget categories table
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS budget_categories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trip_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (trip_id) REFERENCES trips(id)
+                ON DELETE CASCADE,
+            UNIQUE (trip_id, name)
+        )
+    """)
+
+    # Create budget expenses table
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS budget_expenses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trip_id INTEGER NOT NULL,
+            category_id INTEGER NOT NULL,
+            description TEXT NOT NULL,
+            amount REAL NOT NULL,
+            expense_date TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (trip_id) REFERENCES trips(id)
+                ON DELETE CASCADE,
+            FOREIGN KEY (category_id) REFERENCES budget_categories(id)
+                ON DELETE CASCADE
         )
     """)
 
@@ -285,6 +316,402 @@ def get_trips():
         "status": "success",
         "trips": result
     })
+
+
+# =========================
+# BUDGET API ROUTES
+# =========================
+
+DEFAULT_CATEGORIES = [
+    "Flights",
+    "Hotel",
+    "Rental Car",
+    "Food",
+    "Shopping"
+]
+
+
+def trip_exists(connection, trip_id):
+    return connection.execute(
+        "SELECT id FROM trips WHERE id = ?",
+        (trip_id,)
+    ).fetchone() is not None
+
+
+# Get budget summary, categories and expenses
+@app.route("/api/trips/<int:trip_id>/budget", methods=["GET"])
+def get_trip_budget(trip_id):
+    connection = get_db_connection()
+
+    try:
+        trip = connection.execute(
+            "SELECT id, budget, currency FROM trips WHERE id = ?",
+            (trip_id,)
+        ).fetchone()
+
+        if trip is None:
+            return jsonify({"error": "Trip not found"}), 404
+
+        # Add default categories the first time the budget is opened
+        existing_categories = connection.execute(
+            "SELECT id FROM budget_categories WHERE trip_id = ?",
+            (trip_id,)
+        ).fetchone()
+
+        if existing_categories is None:
+            for category in DEFAULT_CATEGORIES:
+                connection.execute("""
+                    INSERT INTO budget_categories (trip_id, name)
+                    VALUES (?, ?)
+                """, (trip_id, category))
+
+            connection.commit()
+
+        categories = connection.execute("""
+            SELECT
+                c.id,
+                c.name,
+                COALESCE(SUM(e.amount), 0) AS spent
+            FROM budget_categories c
+            LEFT JOIN budget_expenses e
+                ON c.id = e.category_id
+            WHERE c.trip_id = ?
+            GROUP BY c.id, c.name
+            ORDER BY c.id
+        """, (trip_id,)).fetchall()
+
+        expenses = connection.execute("""
+            SELECT
+                e.id,
+                e.category_id,
+                c.name AS category_name,
+                e.description,
+                e.amount,
+                e.expense_date
+            FROM budget_expenses e
+            JOIN budget_categories c
+                ON e.category_id = c.id
+            WHERE e.trip_id = ?
+            ORDER BY e.expense_date DESC, e.id DESC
+        """, (trip_id,)).fetchall()
+
+        total_spent = sum(float(expense["amount"]) for expense in expenses)
+        total_budget = float(trip["budget"])
+        remaining = total_budget - total_spent
+
+        return jsonify({
+            "status": "success",
+            "budget": {
+                "total_budget": total_budget,
+                "total_spent": total_spent,
+                "remaining": remaining,
+                "currency": trip["currency"]
+            },
+            "categories": [dict(category) for category in categories],
+            "expenses": [dict(expense) for expense in expenses]
+        }), 200
+
+    except sqlite3.Error as error:
+        print("Budget error:", error)
+        return jsonify({"error": "Unable to retrieve budget"}), 500
+
+    finally:
+        connection.close()
+
+
+# Add a new expense category
+@app.route("/api/trips/<int:trip_id>/budget/categories", methods=["POST"])
+def add_budget_category(trip_id):
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name", "")).strip()
+
+    if not name:
+        return jsonify({"error": "Category name is required"}), 400
+
+    connection = get_db_connection()
+
+    try:
+        if not trip_exists(connection, trip_id):
+            return jsonify({"error": "Trip not found"}), 404
+
+        cursor = connection.execute("""
+            INSERT INTO budget_categories (trip_id, name)
+            VALUES (?, ?)
+        """, (trip_id, name))
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Category added successfully",
+            "category": {
+                "id": cursor.lastrowid,
+                "name": name,
+                "spent": 0
+            }
+        }), 201
+
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "This category already exists"}), 409
+
+    except sqlite3.Error as error:
+        print("Category error:", error)
+        return jsonify({"error": "Unable to add category"}), 500
+
+    finally:
+        connection.close()
+
+
+# Rename an expense category
+@app.route("/api/trips/<int:trip_id>/budget/categories/<int:category_id>", methods=["PUT"])
+def update_budget_category(trip_id, category_id):
+    data = request.get_json(silent=True) or {}
+    name = str(data.get("name", "")).strip()
+
+    if not name:
+        return jsonify({"error": "Category name is required"}), 400
+
+    connection = get_db_connection()
+
+    try:
+        category = connection.execute("""
+            SELECT id FROM budget_categories
+            WHERE id = ? AND trip_id = ?
+        """, (category_id, trip_id)).fetchone()
+
+        if category is None:
+            return jsonify({"error": "Category not found"}), 404
+
+        connection.execute("""
+            UPDATE budget_categories
+            SET name = ?
+            WHERE id = ? AND trip_id = ?
+        """, (name, category_id, trip_id))
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Category updated successfully"
+        }), 200
+
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "This category already exists"}), 409
+
+    except sqlite3.Error as error:
+        print("Category error:", error)
+        return jsonify({"error": "Unable to update category"}), 500
+
+    finally:
+        connection.close()
+
+
+# Delete an expense category
+@app.route("/api/trips/<int:trip_id>/budget/categories/<int:category_id>", methods=["DELETE"])
+def delete_budget_category(trip_id, category_id):
+    connection = get_db_connection()
+
+    try:
+        category = connection.execute("""
+            SELECT id FROM budget_categories
+            WHERE id = ? AND trip_id = ?
+        """, (category_id, trip_id)).fetchone()
+
+        if category is None:
+            return jsonify({"error": "Category not found"}), 404
+
+        # Prevent accidental deletion of expenses
+        expense_count = connection.execute("""
+            SELECT COUNT(*) AS total
+            FROM budget_expenses
+            WHERE category_id = ?
+        """, (category_id,)).fetchone()["total"]
+
+        if expense_count > 0:
+            return jsonify({
+                "error": "This category has expenses. Delete or move those expenses first."
+            }), 400
+
+        connection.execute("""
+            DELETE FROM budget_categories
+            WHERE id = ? AND trip_id = ?
+        """, (category_id, trip_id))
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Category deleted successfully"
+        }), 200
+
+    except sqlite3.Error as error:
+        print("Category error:", error)
+        return jsonify({"error": "Unable to delete category"}), 500
+
+    finally:
+        connection.close()
+
+
+# Add a new expense
+@app.route("/api/trips/<int:trip_id>/budget/expenses", methods=["POST"])
+def add_budget_expense(trip_id):
+    data = request.get_json(silent=True) or {}
+
+    description = str(data.get("description", "")).strip()
+
+    try:
+        category_id = int(data.get("category_id"))
+        amount = float(data.get("amount"))
+        expense_date = date.fromisoformat(
+            data.get("expense_date") or date.today().isoformat()
+        )
+
+        if not description or amount <= 0:
+            raise ValueError()
+
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "Enter a description, valid category, positive amount and date"
+        }), 400
+
+    connection = get_db_connection()
+
+    try:
+        if not trip_exists(connection, trip_id):
+            return jsonify({"error": "Trip not found"}), 404
+
+        category = connection.execute("""
+            SELECT id FROM budget_categories
+            WHERE id = ? AND trip_id = ?
+        """, (category_id, trip_id)).fetchone()
+
+        if category is None:
+            return jsonify({"error": "Invalid expense category"}), 400
+
+        cursor = connection.execute("""
+            INSERT INTO budget_expenses (
+                trip_id, category_id, description, amount, expense_date
+            )
+            VALUES (?, ?, ?, ?, ?)
+        """, (
+            trip_id,
+            category_id,
+            description,
+            amount,
+            expense_date.isoformat()
+        ))
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Expense added successfully",
+            "expense_id": cursor.lastrowid
+        }), 201
+
+    except sqlite3.Error as error:
+        print("Expense error:", error)
+        return jsonify({"error": "Unable to add expense"}), 500
+
+    finally:
+        connection.close()
+
+
+# Edit an existing expense
+@app.route("/api/trips/<int:trip_id>/budget/expenses/<int:expense_id>", methods=["PUT"])
+def update_budget_expense(trip_id, expense_id):
+    data = request.get_json(silent=True) or {}
+
+    description = str(data.get("description", "")).strip()
+
+    try:
+        category_id = int(data.get("category_id"))
+        amount = float(data.get("amount"))
+        expense_date = date.fromisoformat(data.get("expense_date", ""))
+
+        if not description or amount <= 0:
+            raise ValueError()
+
+    except (ValueError, TypeError):
+        return jsonify({"error": "Please enter valid expense details"}), 400
+
+    connection = get_db_connection()
+
+    try:
+        expense = connection.execute("""
+            SELECT id FROM budget_expenses
+            WHERE id = ? AND trip_id = ?
+        """, (expense_id, trip_id)).fetchone()
+
+        if expense is None:
+            return jsonify({"error": "Expense not found"}), 404
+
+        category = connection.execute("""
+            SELECT id FROM budget_categories
+            WHERE id = ? AND trip_id = ?
+        """, (category_id, trip_id)).fetchone()
+
+        if category is None:
+            return jsonify({"error": "Invalid expense category"}), 400
+
+        connection.execute("""
+            UPDATE budget_expenses
+            SET category_id = ?,
+                description = ?,
+                amount = ?,
+                expense_date = ?
+            WHERE id = ? AND trip_id = ?
+        """, (
+            category_id,
+            description,
+            amount,
+            expense_date.isoformat(),
+            expense_id,
+            trip_id
+        ))
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Expense updated successfully"
+        }), 200
+
+    except sqlite3.Error as error:
+        print("Expense error:", error)
+        return jsonify({"error": "Unable to update expense"}), 500
+
+    finally:
+        connection.close()
+
+
+# Delete an expense
+@app.route("/api/trips/<int:trip_id>/budget/expenses/<int:expense_id>", methods=["DELETE"])
+def delete_budget_expense(trip_id, expense_id):
+    connection = get_db_connection()
+
+    try:
+        cursor = connection.execute("""
+            DELETE FROM budget_expenses
+            WHERE id = ? AND trip_id = ?
+        """, (expense_id, trip_id))
+
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Expense not found"}), 404
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Expense deleted successfully"
+        }), 200
+
+    except sqlite3.Error as error:
+        print("Expense error:", error)
+        return jsonify({"error": "Unable to delete expense"}), 500
+
+    finally:
+        connection.close()
 
 
 if __name__ == "__main__":
