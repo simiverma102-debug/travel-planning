@@ -16,8 +16,8 @@ function App() {
   const [apiStatus, setApiStatus] = useState('Checking...');
   const [trips, setTrips] = useState([]);
   const [selectedTrip, setSelectedTrip] = useState(null);
+  const [editingTrip, setEditingTrip] = useState(null);
 
-  // Check backend and load saved trips
   useEffect(() => {
     axios
       .get(`${API_URL}/api/health`)
@@ -38,20 +38,20 @@ function App() {
       });
   }, []);
 
-  // Navigate between main dashboard pages
   const handleNavigate = (page) => {
     setSelectedTrip(null);
+    setEditingTrip(null);
     setActivePage(page);
   };
 
-  // Open an existing trip
   const handleOpenTrip = (trip) => {
+    setEditingTrip(null);
     setSelectedTrip(trip);
   };
 
-  // Return to My Trips
   const handleBackToTrips = () => {
     setSelectedTrip(null);
+    setEditingTrip(null);
     setActivePage('trips');
   };
 
@@ -69,8 +69,34 @@ function App() {
       ...previousTrips,
     ]);
 
-    // Automatically open the newly saved trip
     setSelectedTrip(newTrip);
+    setActivePage('trip');
+  };
+
+  // Open the form with an existing trip's information
+  const handleEditTrip = (trip) => {
+    setSelectedTrip(null);
+    setEditingTrip(trip);
+    setActivePage('edit');
+  };
+
+  // Update an existing trip
+  const handleUpdateTrip = async (tripData) => {
+    const response = await axios.put(
+      `${API_URL}/api/trips/${editingTrip.id}`,
+      tripData
+    );
+
+    const updatedTrip = response.data.trip;
+
+    setTrips((previousTrips) =>
+      previousTrips.map((trip) =>
+        trip.id === updatedTrip.id ? updatedTrip : trip
+      )
+    );
+
+    setEditingTrip(null);
+    setSelectedTrip(updatedTrip);
     setActivePage('trip');
   };
 
@@ -113,11 +139,24 @@ function App() {
                 />
               )}
 
+              {activePage === 'edit' && editingTrip && (
+                <CreateTripForm
+                  key={editingTrip.id}
+                  initialTrip={editingTrip}
+                  onSave={handleUpdateTrip}
+                  onCancel={() => {
+                    setEditingTrip(null);
+                    setActivePage('trips');
+                  }}
+                />
+              )}
+
               {activePage === 'trips' && (
                 <MyTrips
                   trips={trips}
                   onOpenTrip={handleOpenTrip}
                   onCreateTrip={() => setActivePage('create')}
+                  onEditTrip={handleEditTrip}
                 />
               )}
             </>

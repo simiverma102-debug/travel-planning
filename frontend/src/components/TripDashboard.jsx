@@ -1,5 +1,3 @@
-//individual trip dashboard
-
 
 import { useState } from 'react';
 
@@ -11,6 +9,7 @@ import ActivitiesTab from './ActivitiesTab';
 import FlightsTab from './FlightsTab';
 import HotelsTab from './HotelsTab';
 import RentalCarsTab from './RentalCarsTab';
+import PackingListTab from './PackingListTab';
 
 function TripDashboard({ trip, onBack }) {
   const [activeTab, setActiveTab] = useState('overview');
@@ -25,10 +24,7 @@ function TripDashboard({ trip, onBack }) {
         <div>
           <p className="eyebrow">YOUR TRIP WORKSPACE</p>
           <h1>{trip.destination} 🌍</h1>
-          <p>{trip.start_date} – {trip.end_date}</p>
-          <p>
-            {trip.travel_type} trip · {trip.travelers} traveller(s)
-          </p>
+          <p>Everything you need for your trip, in one place.</p>
         </div>
       </div>
 
@@ -37,13 +33,38 @@ function TripDashboard({ trip, onBack }) {
         onTabChange={setActiveTab}
       />
 
-      {activeTab === 'overview' && <TripOverview trip={trip} />}
-			{activeTab === 'flights' && <FlightsTab trip={trip} />}
-			{activeTab === 'hotels' && <HotelsTab trip={trip} />}
-			{activeTab === 'cars' && <RentalCarsTab trip={trip} />}
-      {activeTab === 'budget' && <BudgetTab trip={trip} />}
-      {activeTab === 'weather' && <WeatherTab trip={trip} />}
-      {activeTab === 'activities' && <ActivitiesTab trip={trip} />}
+      {activeTab === 'overview' && (
+        <TripOverview trip={trip}
+        onNavigate={setActiveTab}/>
+      )}
+
+      {activeTab === 'itinerary' && (
+        <ActivitiesTab trip={trip} />
+      )}
+
+      {activeTab === 'budget' && (
+        <BudgetTab trip={trip} />
+      )}
+
+      {activeTab === 'weather' && (
+        <WeatherTab trip={trip} />
+      )}
+
+      {activeTab === 'flights' && (
+        <FlightsTab trip={trip} />
+      )}
+
+      {activeTab === 'hotels' && (
+        <HotelsTab trip={trip} />
+      )}
+
+      {activeTab === 'cars' && (
+        <RentalCarsTab trip={trip} />
+      )}
+
+      {activeTab === 'packing' && (
+        <PackingListTab trip={trip} />
+      )}
     </div>
   );
 }

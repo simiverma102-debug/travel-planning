@@ -1,7 +1,4 @@
-//display saved trips
-
-
-function MyTrips({ trips, onOpenTrip, onCreateTrip }) {
+function MyTrips({ trips, onOpenTrip, onCreateTrip, onEditTrip }) {
   return (
     <div>
       <div className="welcome-section">
@@ -39,14 +36,39 @@ function MyTrips({ trips, onOpenTrip, onCreateTrip }) {
               }}
             >
               <span className="feature-icon">🌍</span>
+
               <h2>{trip.destination}</h2>
-              <p>{trip.travel_type} · {trip.travelers} travellers</p>
-              <p>{trip.start_date} – {trip.end_date}</p>
-              <p>Budget: {trip.currency} {trip.budget}</p>
+
+              <p>
+                {trip.travel_type} · {trip.travelers} travellers
+              </p>
+
+              <p>
+                {trip.start_date} – {trip.end_date}
+              </p>
+
+              <p>
+                Budget: {trip.currency} {trip.budget}
+              </p>
+
               <p>
                 Interests: {trip.interests?.join(', ') || 'None selected'}
               </p>
-              <span>View trip →</span>
+
+              <div className="trip-card-actions">
+                <span>View trip →</span>
+
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    onEditTrip(trip);
+                  }}
+                >
+                  ✏️ Edit
+                </button>
+              </div>
             </div>
           ))}
         </div>

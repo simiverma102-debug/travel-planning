@@ -13,15 +13,31 @@ const interestOptions = [
   'History',
 ];
 
-function CreateTripForm({ onSave, onCancel }) {
-  const [destination, setDestination] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [travelType, setTravelType] = useState('Solo');
-  const [travelers, setTravelers] = useState(1);
-  const [budget, setBudget] = useState('');
-  const [currency, setCurrency] = useState('USD');
-  const [interests, setInterests] = useState([]);
+function CreateTripForm({ onSave, onCancel, initialTrip = null }) {
+  const [destination, setDestination] = useState(
+    initialTrip?.destination || ''
+  );
+  const [startDate, setStartDate] = useState(
+    initialTrip?.start_date || ''
+  );
+  const [endDate, setEndDate] = useState(
+    initialTrip?.end_date || ''
+  );
+  const [travelType, setTravelType] = useState(
+    initialTrip?.travel_type || 'Solo'
+  );
+  const [travelers, setTravelers] = useState(
+    initialTrip?.travelers || 1
+  );
+  const [budget, setBudget] = useState(
+    initialTrip?.budget ?? ''
+  );
+  const [currency, setCurrency] = useState(
+    initialTrip?.currency || 'USD'
+  );
+  const [interests, setInterests] = useState(
+    initialTrip?.interests || []
+  );
 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -80,8 +96,10 @@ function CreateTripForm({ onSave, onCancel }) {
     <div className="form-container">
       <div className="form-heading">
         <p className="eyebrow">START YOUR JOURNEY</p>
-        <h1>Create a new trip ✈️</h1>
-        <p>Tell us about your travel plans.</p>
+        <h1>{initialTrip ? 'Edit your trip ✏️' : 'Create a new trip ✈️'}</h1>
+        <p>{initialTrip
+          ? 'Update your travel plans.'
+          : 'Tell us about your travel plans.'}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="trip-form">
@@ -217,7 +235,9 @@ function CreateTripForm({ onSave, onCancel }) {
             className="primary-button"
             disabled={saving}
           >
-            {saving ? 'Saving...' : 'Save My Trip →'}
+            {saving
+              ? 'Saving...': initialTrip
+              ? 'Update Trip →': 'Save My Trip →'}
           </button>
         </div>
       </form>

@@ -1,13 +1,13 @@
 
 const tabs = [
   { id: 'overview', label: 'Overview', icon: '📋' },
+  { id: 'itinerary', label: 'Itinerary', icon: '📅' },
+  { id: 'budget', label: 'Budget', icon: '💰' },
+  { id: 'weather', label: 'Weather', icon: '☀️' },
   { id: 'flights', label: 'Flights', icon: '✈️' },
   { id: 'hotels', label: 'Hotels', icon: '🏨' },
   { id: 'cars', label: 'Rental Cars', icon: '🚗' },
-  { id: 'budget', label: 'Budget', icon: '💰' },
-  { id: 'weather', label: 'Weather', icon: '☀️' },
-  { id: 'activities', label: 'Activities', icon: '🧭' },
-  { id: 'packing CheckList', label: 'CheckList', icon: '🧭' },
+  { id: 'packing', label: 'Packing List', icon: '🧳' },
 ];
 
 function TripTabs({ activeTab, onTabChange }) {
