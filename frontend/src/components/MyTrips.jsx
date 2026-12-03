@@ -1,3 +1,4 @@
+
 function MyTrips({ trips, onOpenTrip, onCreateTrip, onEditTrip }) {
   return (
     <div>
@@ -5,7 +6,7 @@ function MyTrips({ trips, onOpenTrip, onCreateTrip, onEditTrip }) {
         <div>
           <p className="eyebrow">YOUR ADVENTURES</p>
           <h1>My Trips 🌍</h1>
-          <p>All your saved travel plans.</p>
+          <p>Your upcoming and ongoing travel plans.</p>
         </div>
 
         <button className="primary-button" onClick={onCreateTrip}>
@@ -16,8 +17,11 @@ function MyTrips({ trips, onOpenTrip, onCreateTrip, onEditTrip }) {
       {trips.length === 0 ? (
         <div className="empty-state">
           <span>🧳</span>
-          <h2>No trips yet</h2>
-          <p>Your next adventure starts here.</p>
+          <h2>No upcoming trips</h2>
+          <p>Your completed trips can be found on the Overview dashboard.</p>
+          <button className="primary-button" onClick={onCreateTrip}>
+            Plan a New Trip
+          </button>
         </div>
       ) : (
         <div className="saved-trips-grid">

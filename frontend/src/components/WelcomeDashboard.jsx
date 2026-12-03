@@ -1,6 +1,10 @@
-//welcome screen and create trip button
 
-function WelcomeDashboard({ onCreateTrip, onViewTrips }) {
+function WelcomeDashboard({
+  onCreateTrip,
+  onViewTrips,
+  pastTrips,
+  onOpenTrip,
+}) {
   const features = [
     ['📅', 'Itinerary', 'Organize your trip day by day.'],
     ['💰', 'Budget Planner', 'Keep track of travel expenses.'],
@@ -37,7 +41,63 @@ function WelcomeDashboard({ onCreateTrip, onViewTrips }) {
         <span className="banner-emoji">✈️</span>
       </div>
 
-      
+      {/* Past Trips */}
+      {pastTrips.length > 0 && (
+        <div className="past-trips-section">
+          <div className="welcome-section">
+            <div>
+              <p className="eyebrow">YOUR MEMORIES</p>
+              <h2>Past Trips 🌴</h2>
+              <p>Your completed travel adventures.</p>
+            </div>
+          </div>
+
+          <div className="saved-trips-grid">
+            {pastTrips.map((trip) => (
+              <div
+                className="saved-trip-card"
+                key={trip.id}
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpenTrip(trip)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onOpenTrip(trip);
+                  }
+                }}
+              >
+                <span className="feature-icon">🌍</span>
+
+                <h2>{trip.destination}</h2>
+
+                <p>
+                  {trip.travel_type} · {trip.travelers} travellers
+                </p>
+
+                <p>
+                  {trip.start_date} – {trip.end_date}
+                </p>
+
+                <p>
+                  Budget: {trip.currency} {trip.budget}
+                </p>
+
+                <p>
+                  Interests: {trip.interests?.join(', ') || 'None selected'}
+                </p>
+
+                <div className="trip-card-actions">
+                  <span>View trip →</span>
+                  <span className="completed-trip-label">
+                    ✓ Completed
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -19,6 +19,11 @@ function TripOverview({ trip, onNavigate }) {
   const [weatherError, setWeatherError] = useState('');
   const [budgetData, setBudgetData] = useState(null);
   const [budgetError, setBudgetError] = useState('');
+  const [hoveredCategory, setHoveredCategory] = useState(null);
+  const [itineraryActivities, setItineraryActivities] = useState([]);
+  const [itineraryLoading, setItineraryLoading] = useState(true);
+  const [itineraryError, setItineraryError] = useState('');
+  const [selectedItineraryDay, setSelectedItineraryDay] = useState(1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -164,12 +169,69 @@ function TripOverview({ trip, onNavigate }) {
   return () => controller.abort();
   }, [trip.id]);
 
+    useEffect(() => {
+  const controller = new AbortController();
+
+  async function loadItinerary() {
+    try {
+      setItineraryLoading(true);
+      setItineraryError('');
+
+      const response = await fetch(
+        `http://127.0.0.1:5000/api/trips/${trip.id}/itinerary`,
+        { signal: controller.signal }
+      );
+
+      if (!response.ok) {
+        throw new Error('Unable to load itinerary.');
+      }
+
+      const data = await response.json();
+      setItineraryActivities(data.activities || []);
+    } catch (error) {
+      if (error.name !== 'AbortError') {
+        setItineraryError(error.message);
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        setItineraryLoading(false);
+      }
+    }
+  }
+
+  loadItinerary();
+
+  return () => controller.abort();
+  }, [trip.id]);
 
   const formatDay = (date) =>
     new Date(`${date}T12:00:00`).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
     });
+
+    const totalTripDays =
+      Math.round(
+        (new Date(`${trip.end_date}T00:00:00Z`) -
+          new Date(`${trip.start_date}T00:00:00Z`)) / 86400000
+      ) + 1;
+
+    const itineraryTimeSlots = [
+      'Morning',
+      'Lunch',
+      'Afternoon',
+      'Evening',
+      'Dinner',
+    ];
+
+    const selectedDayActivities = itineraryActivities.filter(
+      (activity) => activity.day_number === selectedItineraryDay
+    );
+
+    const getActivitiesForSlot = (timeSlot) =>
+      selectedDayActivities.filter(
+        (activity) => activity.time_slot === timeSlot
+      );
 
   const budgetCategories = budgetData?.categories || [];
 
@@ -191,14 +253,8 @@ function TripOverview({ trip, onNavigate }) {
 
   const circumference = 2 * Math.PI * 45;
 
+
   const overviewSections = [
-    {
-      id: 'itinerary',
-      icon: '📅',
-      title: 'Itinerary',
-      description: `Explore activities in ${trip.destination}`,
-      status: 'View your daily travel plans.',
-    },
     {
       id: 'flights',
       icon: '✈️',
@@ -314,7 +370,7 @@ function TripOverview({ trip, onNavigate }) {
                 </div>
               </div>
 
-              {/* Pie chart */}
+              {/* Interactive Pie Chart */}
               <div className="overview-budget-chart">
                 <svg viewBox="0 0 120 120">
                   <circle
@@ -352,6 +408,15 @@ function TripOverview({ trip, onNavigate }) {
                             strokeDasharray={`${segmentLength} ${circumference}`}
                             strokeDashoffset={-offset}
                             transform="rotate(-90 60 60)"
+                            className="overview-budget-chart-segment"
+                            onMouseEnter={() =>
+                              setHoveredCategory({
+                                name: category.name,
+                                amount,
+                                percentage: ((amount / chartTotal) * 100).toFixed(1),
+                              })
+                            }
+                            onMouseLeave={() => setHoveredCategory(null)}
                           />
                         );
                       });
@@ -363,37 +428,30 @@ function TripOverview({ trip, onNavigate }) {
                     textAnchor="middle"
                     className="overview-budget-chart-label"
                   >
-                    Expenses
+                    {hoveredCategory
+                      ? `${hoveredCategory.percentage}%`
+                      : 'Expenses'}
                   </text>
                 </svg>
-              </div>
 
-              {/* Expense categories */}
-              <div className="overview-budget-categories">
-                {budgetCategories.map((category, index) => (
-                  <div
-                    className="overview-budget-category"
-                    key={category.id}
-                  >
-                    <span className="overview-budget-category-name">
-                      <i
-                        style={{
-                          backgroundColor:
-                            chartColors[index % chartColors.length],
-                        }}
-                      />
-                      {category.name}
-                    </span>
+                {/* Hover information */}
+                {hoveredCategory && (
+                  <div className="overview-budget-tooltip">
+                    <strong>{hoveredCategory.name}</strong>
 
-                    <strong>
+                    <span>
                       {budgetData.budget.currency}{' '}
-                      {Number(category.spent || 0).toLocaleString('en-US', {
+                      {hoveredCategory.amount.toLocaleString('en-US', {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
                       })}
-                    </strong>
+                    </span>
+
+                    <small>
+                      {hoveredCategory.percentage}% of expenses
+                    </small>
                   </div>
-                ))}
+                )}
 
                 {chartTotal === 0 && (
                   <p className="overview-preview-description">
@@ -408,6 +466,92 @@ function TripOverview({ trip, onNavigate }) {
             View budget →
           </span>
         </button>
+
+        {/* Itinerary preview */}
+        <div className="overview-preview-card overview-itinerary-card">
+          <div className="overview-itinerary-header">
+            <div>
+              <span className="feature-icon">📅</span>
+              <h3>Itinerary</h3>
+            </div>
+
+            {totalTripDays > 0 && (
+              <div className="overview-itinerary-day-buttons">
+                {Array.from({ length: totalTripDays }, (_, index) => (
+                  <button
+                    type="button"
+                    key={index + 1}
+                    className={
+                      selectedItineraryDay === index + 1
+                        ? 'overview-itinerary-day-button active'
+                        : 'overview-itinerary-day-button'
+                    }
+                    onClick={() => setSelectedItineraryDay(index + 1)}
+                  >
+                    Day {index + 1}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <p className="overview-preview-description">
+            Your plans in {trip.destination}
+          </p>
+
+          {itineraryLoading && (
+            <p className="overview-preview-description">
+              Loading itinerary...
+            </p>
+          )}
+
+          {!itineraryLoading && itineraryError && (
+            <p className="overview-preview-description">
+              {itineraryError}
+            </p>
+          )}
+
+          {!itineraryLoading && !itineraryError && (
+            <div className="overview-itinerary-activities">
+              {itineraryTimeSlots.map((timeSlot) => {
+                const slotActivities = getActivitiesForSlot(timeSlot);
+
+                if (slotActivities.length === 0) return null;
+
+                return (
+                  <div
+                    className="overview-itinerary-slot"
+                    key={timeSlot}
+                  >
+                    <strong>{timeSlot}</strong>
+
+                    <div className="overview-itinerary-slot-activities">
+                      {slotActivities.map((activity) => (
+                        <p key={activity.id}>
+                          {activity.activity}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {selectedDayActivities.length === 0 && (
+                <p className="overview-preview-description">
+                  No activities planned for Day {selectedItineraryDay} yet.
+                </p>
+              )}
+            </div>
+          )}
+
+          <button
+            type="button"
+            className="overview-preview-link"
+            onClick={() => onNavigate('itinerary')}
+          >
+            View full itinerary →
+          </button>
+        </div>
 
         {/* Other trip sections */}
         {overviewSections.map((section) => (

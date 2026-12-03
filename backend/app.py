@@ -67,6 +67,20 @@ def init_db():
         )
     """)
 
+        # Create itinerary activities table
+    connection.execute("""
+        CREATE TABLE IF NOT EXISTS itinerary_activities (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trip_id INTEGER NOT NULL,
+            day_number INTEGER NOT NULL,
+            time_slot TEXT NOT NULL,
+            activity TEXT NOT NULL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (trip_id) REFERENCES trips(id)
+                ON DELETE CASCADE
+        )
+    """)
+
     connection.commit()
     connection.close()
 
@@ -709,6 +723,241 @@ def delete_budget_expense(trip_id, expense_id):
     except sqlite3.Error as error:
         print("Expense error:", error)
         return jsonify({"error": "Unable to delete expense"}), 500
+
+    finally:
+        connection.close()
+
+# =========================
+# ITINERARY API ROUTES
+# =========================
+
+ITINERARY_SLOTS = [
+    "Morning",
+    "Lunch",
+    "Afternoon",
+    "Evening",
+    "Dinner"
+]
+
+
+def get_trip_duration(connection, trip_id):
+    trip = connection.execute("""
+        SELECT start_date, end_date
+        FROM trips
+        WHERE id = ?
+    """, (trip_id,)).fetchone()
+
+    if trip is None:
+        return None
+
+    start = date.fromisoformat(trip["start_date"])
+    end = date.fromisoformat(trip["end_date"])
+
+    return (end - start).days + 1
+
+
+# Get all itinerary activities for a trip
+@app.route("/api/trips/<int:trip_id>/itinerary", methods=["GET"])
+def get_itinerary(trip_id):
+    connection = get_db_connection()
+
+    try:
+        if not trip_exists(connection, trip_id):
+            return jsonify({"error": "Trip not found"}), 404
+
+        activities = connection.execute("""
+            SELECT id, day_number, time_slot, activity
+            FROM itinerary_activities
+            WHERE trip_id = ?
+            ORDER BY
+                day_number,
+                CASE time_slot
+                    WHEN 'Morning' THEN 1
+                    WHEN 'Lunch' THEN 2
+                    WHEN 'Afternoon' THEN 3
+                    WHEN 'Evening' THEN 4
+                    WHEN 'Dinner' THEN 5
+                    ELSE 6
+                END,
+                id
+        """, (trip_id,)).fetchall()
+
+        return jsonify({
+            "status": "success",
+            "activities": [dict(item) for item in activities]
+        }), 200
+
+    except sqlite3.Error as error:
+        print("Itinerary error:", error)
+        return jsonify({"error": "Unable to retrieve itinerary"}), 500
+
+    finally:
+        connection.close()
+
+
+# Add an itinerary activity
+@app.route("/api/trips/<int:trip_id>/itinerary", methods=["POST"])
+def add_itinerary_activity(trip_id):
+    data = request.get_json(silent=True) or {}
+
+    try:
+        day_number = int(data.get("day_number"))
+        time_slot = str(data.get("time_slot", "")).strip()
+        activity = str(data.get("activity", "")).strip()
+
+        if day_number < 1 or not activity:
+            raise ValueError()
+
+        if time_slot not in ITINERARY_SLOTS:
+            raise ValueError()
+
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "Enter a valid day, time slot and activity"
+        }), 400
+
+    connection = get_db_connection()
+
+    try:
+        duration = get_trip_duration(connection, trip_id)
+
+        if duration is None:
+            return jsonify({"error": "Trip not found"}), 404
+
+        if day_number > duration:
+            return jsonify({
+                "error": "Day number is outside the trip dates"
+            }), 400
+
+        cursor = connection.execute("""
+            INSERT INTO itinerary_activities (
+                trip_id, day_number, time_slot, activity
+            )
+            VALUES (?, ?, ?, ?)
+        """, (trip_id, day_number, time_slot, activity))
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Activity added successfully",
+            "activity": {
+                "id": cursor.lastrowid,
+                "day_number": day_number,
+                "time_slot": time_slot,
+                "activity": activity
+            }
+        }), 201
+
+    except sqlite3.Error as error:
+        print("Itinerary error:", error)
+        return jsonify({"error": "Unable to add activity"}), 500
+
+    finally:
+        connection.close()
+
+
+# Edit an itinerary activity
+@app.route(
+    "/api/trips/<int:trip_id>/itinerary/<int:activity_id>",
+    methods=["PUT"]
+)
+def update_itinerary_activity(trip_id, activity_id):
+    data = request.get_json(silent=True) or {}
+
+    try:
+        day_number = int(data.get("day_number"))
+        time_slot = str(data.get("time_slot", "")).strip()
+        activity = str(data.get("activity", "")).strip()
+
+        if day_number < 1 or not activity:
+            raise ValueError()
+
+        if time_slot not in ITINERARY_SLOTS:
+            raise ValueError()
+
+    except (ValueError, TypeError):
+        return jsonify({
+            "error": "Enter a valid day, time slot and activity"
+        }), 400
+
+    connection = get_db_connection()
+
+    try:
+        duration = get_trip_duration(connection, trip_id)
+
+        if duration is None:
+            return jsonify({"error": "Trip not found"}), 404
+
+        if day_number > duration:
+            return jsonify({
+                "error": "Day number is outside the trip dates"
+            }), 400
+
+        existing = connection.execute("""
+            SELECT id FROM itinerary_activities
+            WHERE id = ? AND trip_id = ?
+        """, (activity_id, trip_id)).fetchone()
+
+        if existing is None:
+            return jsonify({"error": "Activity not found"}), 404
+
+        connection.execute("""
+            UPDATE itinerary_activities
+            SET day_number = ?,
+                time_slot = ?,
+                activity = ?
+            WHERE id = ? AND trip_id = ?
+        """, (
+            day_number,
+            time_slot,
+            activity,
+            activity_id,
+            trip_id
+        ))
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Activity updated successfully"
+        }), 200
+
+    except sqlite3.Error as error:
+        print("Itinerary error:", error)
+        return jsonify({"error": "Unable to update activity"}), 500
+
+    finally:
+        connection.close()
+
+
+# Delete an itinerary activity
+@app.route(
+    "/api/trips/<int:trip_id>/itinerary/<int:activity_id>",
+    methods=["DELETE"]
+)
+def delete_itinerary_activity(trip_id, activity_id):
+    connection = get_db_connection()
+
+    try:
+        cursor = connection.execute("""
+            DELETE FROM itinerary_activities
+            WHERE id = ? AND trip_id = ?
+        """, (activity_id, trip_id))
+
+        if cursor.rowcount == 0:
+            return jsonify({"error": "Activity not found"}), 404
+
+        connection.commit()
+
+        return jsonify({
+            "status": "success",
+            "message": "Activity deleted successfully"
+        }), 200
+
+    except sqlite3.Error as error:
+        print("Itinerary error:", error)
+        return jsonify({"error": "Unable to delete activity"}), 500
 
     finally:
         connection.close()

@@ -18,7 +18,6 @@ function BudgetTab({ trip }) {
   const [budgetData, setBudgetData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
 
@@ -30,6 +29,7 @@ function BudgetTab({ trip }) {
   });
 
   const [newCategory, setNewCategory] = useState('');
+  const [expandedCategories, setExpandedCategories] = useState({});
 
   // Load budget information
   async function loadBudget() {
@@ -73,6 +73,26 @@ function BudgetTab({ trip }) {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
+  }
+
+  function toggleCategory(categoryId) {
+  setExpandedCategories((previous) => ({
+    ...previous,
+    [categoryId]: !previous[categoryId],
+    }));
+  }
+
+  function handleAddExpense(category) {
+  setEditingExpense(null);
+
+  setExpenseForm({
+    description: '',
+    category_id: String(category.id),
+    amount: '',
+    expense_date: new Date().toISOString().slice(0, 10),
+  });
+
+  setShowExpenseForm(true);
   }
 
   // Add or update an expense
@@ -281,16 +301,6 @@ function BudgetTab({ trip }) {
           <h2>Budget Planner 💰</h2>
           <p>Track your spending for {trip.destination}.</p>
         </div>
-
-        <button
-          className="primary-button"
-          onClick={() => {
-            cancelExpenseForm();
-            setShowExpenseForm(true);
-          }}
-        >
-          + Add Expense
-        </button>
       </div>
 
       {error && <p className="budget-error">{error}</p>}
@@ -326,96 +336,112 @@ function BudgetTab({ trip }) {
           </div>
 
           <div className="budget-category-list">
-            {categories.map((category, index) => (
-              <div className="budget-category-row" key={category.id}>
-                <div className="budget-category-name">
-                  <span
-                    className="budget-category-dot"
-                    style={{
-                      backgroundColor:
-                        chartColors[index % chartColors.length],
-                    }}
-                  />
-                  <span>{category.name}</span>
-                </div>
+            {categories.map((category, index) => {
+              const categoryExpenses = expenses.filter(
+                (expense) => expense.category_id === category.id
+              );
 
-                <strong>{formatMoney(category.spent)}</strong>
+              const isExpanded = expandedCategories[category.id];
 
-                <div className="budget-category-actions">
-                  <button
-                    title="Rename category"
-                    onClick={() => handleRenameCategory(category)}
-                  >
-                    ✏️
-                  </button>
-
-                  <button
-                    title="Delete category"
-                    onClick={() => handleDeleteCategory(category)}
-                  >
-                    🗑️
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <form
-            className="budget-add-category"
-            onSubmit={handleAddCategory}
-          >
-            <input
-              type="text"
-              value={newCategory}
-              onChange={(event) => setNewCategory(event.target.value)}
-              placeholder="New category name"
-            />
-
-            <button type="submit">Add</button>
-          </form>
-
-          <div className="budget-expense-list">
-            <div className="budget-panel-heading">
-              <h3>All Expenses</h3>
-              <span>{expenses.length} records</span>
-            </div>
-
-            {expenses.length === 0 ? (
-              <p className="budget-empty">
-                No expenses added yet. Start tracking your spending!
-              </p>
-            ) : (
-              expenses.map((expense) => (
-                <div className="budget-expense-row" key={expense.id}>
-                  <div className="budget-expense-info">
-                    <strong>{expense.description}</strong>
-                    <span>
-                      {expense.category_name} · {expense.expense_date}
-                    </span>
-                  </div>
-
-                  <strong>{formatMoney(expense.amount)}</strong>
-
-                  <div className="budget-category-actions">
+              return (
+                <div className="budget-category-group" key={category.id}>
+                  {/* Category heading */}
+                  <div className="budget-category-row">
                     <button
-                      title="Edit expense"
-                      onClick={() => handleEditExpense(expense)}
+                      type="button"
+                      className="budget-category-toggle"
+                      onClick={() => toggleCategory(category.id)}
                     >
-                      ✏️
+                      <span
+                        className="budget-category-dot"
+                        style={{
+                          backgroundColor:
+                            chartColors[index % chartColors.length],
+                        }}
+                      />
+
+                      <span>{category.name}</span>
+
+                      <span className="budget-category-count">
+                        ({categoryExpenses.length})
+                      </span>
+
+                      <span className="budget-category-arrow">
+                        {isExpanded ? '⌄' : '›'}
+                      </span>
                     </button>
 
+                    <strong>{formatMoney(category.spent)}</strong>
                     <button
-                      title="Delete expense"
-                      onClick={() => handleDeleteExpense(expense.id)}
+                      type="button"
+                      className="budget-add-category-expense"
+                      onClick={() => handleAddExpense(category)}
                     >
-                      🗑️
+                      + Add
                     </button>
+                    <div className="budget-category-actions">
+                      <button
+                        type="button"
+                        title="Rename category"
+                        onClick={() => handleRenameCategory(category)}
+                      >
+                        ✏️
+                      </button>
+
+                      <button
+                        type="button"
+                        title="Delete category"
+                        onClick={() => handleDeleteCategory(category)}
+                      >
+                        🗑️
+                      </button>
+                    </div>
                   </div>
+
+                  {/* Expenses inside the category */}
+                  {isExpanded && (
+                    <div className="budget-category-expenses">
+                      {categoryExpenses.length === 0 ? (
+                        <p className="budget-empty">
+                          No expenses in this category yet.
+                        </p>
+                      ) : (
+                        categoryExpenses.map((expense) => (
+                          <div className="budget-expense-row" key={expense.id}>
+                            <div className="budget-expense-info">
+                              <strong>{expense.description}</strong>
+                              <span>{expense.expense_date}</span>
+                            </div>
+
+                            <strong>{formatMoney(expense.amount)}</strong>
+
+                            <div className="budget-category-actions">
+                              <button
+                                type="button"
+                                title="Edit expense"
+                                onClick={() => handleEditExpense(expense)}
+                              >
+                                ✏️
+                              </button>
+
+                              <button
+                                type="button"
+                                title="Delete expense"
+                                onClick={() => handleDeleteExpense(expense.id)}
+                              >
+                                🗑️
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
                 </div>
-              ))
-            )}
+              );
+            })}
           </div>
-        </div>
+        </div>   
 
         {/* Right side: Pie chart */}
         <div className="budget-chart-panel">
@@ -529,6 +555,7 @@ function BudgetTab({ trip }) {
           </div>
         </div>
       </div>
+      
 
       {/* Add / Edit expense form */}
       {showExpenseForm && (
@@ -554,25 +581,6 @@ function BudgetTab({ trip }) {
               }
               placeholder="e.g. Flight ticket"
             />
-
-            <label>Category</label>
-            <select
-              required
-              value={expenseForm.category_id}
-              onChange={(event) =>
-                setExpenseForm({
-                  ...expenseForm,
-                  category_id: event.target.value,
-                })
-              }
-            >
-              <option value="">Select category</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-            </select>
 
             <label>Amount ({currency})</label>
             <input
@@ -618,5 +626,4 @@ function BudgetTab({ trip }) {
     </div>
   );
 }
-
 export default BudgetTab;

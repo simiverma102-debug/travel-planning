@@ -17,6 +17,7 @@ function App() {
   const [trips, setTrips] = useState([]);
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [editingTrip, setEditingTrip] = useState(null);
+  const [tripReturnPage, setTripReturnPage] = useState('trips');
 
   useEffect(() => {
     axios
@@ -38,6 +39,22 @@ function App() {
       });
   }, []);
 
+  // Separate active trips from completed trips
+  const today = new Date();
+  const todayString = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-');
+
+  const activeTrips = trips.filter(
+    (trip) => trip.end_date >= todayString
+  );
+
+  const pastTrips = trips.filter(
+    (trip) => trip.end_date < todayString
+  );
+
   const handleNavigate = (page) => {
     setSelectedTrip(null);
     setEditingTrip(null);
@@ -45,6 +62,7 @@ function App() {
   };
 
   const handleOpenTrip = (trip) => {
+    setTripReturnPage(activePage);
     setEditingTrip(null);
     setSelectedTrip(trip);
   };
@@ -52,7 +70,7 @@ function App() {
   const handleBackToTrips = () => {
     setSelectedTrip(null);
     setEditingTrip(null);
-    setActivePage('trips');
+    setActivePage(tripReturnPage);
   };
 
   // Save a new trip
@@ -69,6 +87,7 @@ function App() {
       ...previousTrips,
     ]);
 
+    setTripReturnPage('trips');
     setSelectedTrip(newTrip);
     setActivePage('trip');
   };
@@ -96,6 +115,7 @@ function App() {
     );
 
     setEditingTrip(null);
+    setTripReturnPage('trips');
     setSelectedTrip(updatedTrip);
     setActivePage('trip');
   };
@@ -129,6 +149,8 @@ function App() {
                 <WelcomeDashboard
                   onCreateTrip={() => setActivePage('create')}
                   onViewTrips={() => setActivePage('trips')}
+                  pastTrips={pastTrips}
+                  onOpenTrip={handleOpenTrip}
                 />
               )}
 
@@ -153,7 +175,7 @@ function App() {
 
               {activePage === 'trips' && (
                 <MyTrips
-                  trips={trips}
+                  trips={activeTrips}
                   onOpenTrip={handleOpenTrip}
                   onCreateTrip={() => setActivePage('create')}
                   onEditTrip={handleEditTrip}
